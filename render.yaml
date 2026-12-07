@@ -1,0 +1,12 @@
+# Configurazione per il pulsante "Deploy to Render" (piano gratuito)
+services:
+  - type: web
+    name: synergy-tool-tombola
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: ADMIN_PIN
+        sync: false

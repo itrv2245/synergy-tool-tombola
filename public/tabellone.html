@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabellone — Synergy Tool Tombola</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;overflow:hidden;background:radial-gradient(1200px 800px at 50% -10%,#1a5a78,#0d3346 70%);color:#fff;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:16px;padding:10px 22px;flex:none}
+  header img{width:40px;height:40px;border-radius:9px;background:#fff;padding:3px}
+  header h1{font-size:24px;margin:0;font-weight:800;letter-spacing:.3px}
+  header .st{margin-left:auto;display:flex;align-items:center;gap:20px}
+  header .st .k{font-size:14px;opacity:.8}header .st b{font-size:22px}
+  .main{flex:1;display:flex;gap:18px;padding:0 22px 14px;min-height:0}
+  .boardwrap{flex:1;min-width:0;display:flex}
+  .board{flex:1;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr);gap:clamp(3px,.55vw,8px)}
+  .n{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.33);font-weight:800;font-size:clamp(14px,2.2vw,32px);border:2px solid transparent;transition:transform .25s}
+  .n.out{background:linear-gradient(135deg,#2a9db5,#1a7e94);color:#fff;border-color:#8fd0de;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+  .n.just{background:linear-gradient(135deg,#e0a93a,#d64550);border-color:#fff;transform:scale(1.1)}
+  .side{width:min(26vw,360px);display:flex;flex-direction:column;gap:12px;min-height:0}
+  .lastcard{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:14px;text-align:center;flex:none}
+  .lastcard .k{font-size:13px;letter-spacing:2px;text-transform:uppercase;opacity:.7}
+  .bigball{width:clamp(96px,13vw,160px);height:clamp(96px,13vw,160px);border-radius:50%;margin:8px auto 0;background:linear-gradient(135deg,#e0a93a,#d64550);display:flex;align-items:center;justify-content:center;font-size:clamp(46px,8vw,88px);font-weight:900;border:5px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .bigball.none{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);font-size:20px;font-weight:700}
+  .prizes{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:12px 16px;flex:1;overflow:auto;min-height:0}
+  .prizes h3{margin:0 0 6px;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;opacity:.8}
+  .prz{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:clamp(13px,1.4vw,18px)}
+  .prz:last-child{border-bottom:0}
+  .prz .lab{font-weight:800;color:#ffd27a;text-transform:capitalize}
+  .prz .nm{text-align:right;overflow-wrap:anywhere}
+  .prz.empty{opacity:.4}.prz.closed .lab{opacity:.55}
+  /* QR popup (controllato dal gestore) */
+  .qrov{position:fixed;inset:0;background:rgba(13,51,70,.96);display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;z-index:8}
+  .qrov.show{display:flex}
+  .qrov .card{background:#fff;color:#0d3346;border-radius:22px;padding:24px;text-align:center}
+  .qrov svg{width:min(56vh,70vw);height:auto;display:block}
+  .qrov .t{font-size:clamp(22px,3vw,34px);font-weight:800;margin-top:6px}
+  .qrov .u{font-family:ui-monospace,Consolas,monospace;font-size:16px;color:#1a7e94;margin-top:4px}
+  /* banner premio */
+  .banner{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(135deg,#12455f,#2a9db5 55%,#e0a93a);z-index:9;text-align:center;padding:24px}
+  .banner.show{display:flex}
+  .banner .emo{font-size:clamp(50px,11vw,120px)}
+  .banner .big{font-size:clamp(46px,11vw,130px);font-weight:900;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.4);letter-spacing:1px}
+  .banner .nm{font-size:clamp(22px,3.4vw,42px);font-weight:800;color:#fff;margin-top:6px}
+  .donate{flex:none;text-align:center;color:#ffd27a;font-weight:800;text-decoration:none;font-size:15px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icon.png" alt="Tombola"><h1>Tombola</h1>
+  <div class="st">
+    <div class="k">Partita <b id="round">1</b></div>
+    <div class="k">Estratti <b id="cnt">0</b>/90</div>
+    <div class="k" id="phase" style="font-weight:800"></div>
+  </div>
+</header>
+<div class="main">
+  <div class="boardwrap"><div class="board" id="board"></div></div>
+  <div class="side">
+    <div class="lastcard"><div class="k">Ultimo numero</div><div class="bigball none" id="big">—</div></div>
+    <div class="prizes"><h3>🏆 Premi</h3><div id="przList"></div></div>
+    <a class="donate" id="donate" href="#" target="_blank" rel="noopener">❤️ Offri un caffè allo sviluppatore</a>
+  </div>
+</div>
+
+<div class="qrov" id="qrov">
+  <div class="card"><div id="qr"></div></div>
+  <div class="t">📱 Inquadra per entrare nel gioco</div>
+  <div class="u" id="qrurl"></div>
+</div>
+<div class="banner" id="banner"><div class="emo" id="bEmo">🏆</div><div class="big" id="bBig"></div><div class="nm" id="bNm"></div></div>
+
+<script src="/qrcode.js"></script>
+<script>
+var PRIZES=['ambo','terno','quaterna','cinquina','tombola'];
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var cells={};
+(function(){var b=$('board');for(var n=1;n<=90;n++){var d=document.createElement('div');d.className='n';d.id='n'+n;d.textContent=n;b.appendChild(d);cells[n]=d;}})();
+
+var prevCount={ambo:0,terno:0,quaterna:0,cinquina:0,tombola:0}, started=false;
+function render(s){
+  $('round').textContent=s.round||1; $('cnt').textContent=s.count||0;
+  $('phase').textContent = s.phase==='running'?'🎲 In gioco' : s.phase==='ended'?'🏆 Tombola!' : '✍️ Scelta cartelle';
+  var set=new Set(s.extracted||[]);
+  for(var n=1;n<=90;n++) cells[n].className='n'+(set.has(n)?' out':'');
+  if(s.last){cells[s.last]&&cells[s.last].classList.add('just');var bb=$('big');bb.textContent=s.last;bb.className='bigball';}
+  else{$('big').textContent='—';$('big').className='bigball none';}
+  // premi + rilevamento nuovo vincitore -> banner
+  var h='';var closed=s.closed||{};
+  PRIZES.forEach(function(p){
+    var names=(s.prizes&&s.prizes[p])||[];
+    var cls='prz'+(names.length?(closed[p]?' closed':''):' empty');
+    h+='<div class="'+cls+'"><span class="lab">'+p+(closed[p]&&names.length?' ✓':'')+'</span><span class="nm">'+(names.length?esc(names.join(', ')):'—')+'</span></div>';
+    if(started && names.length>prevCount[p]){ banner(p, names); }
+    prevCount[p]=names.length;
+  });
+  $('przList').innerHTML=h;
+  started=true;
+  // QR popup (deciso dal gestore)
+  $('qrov').classList.toggle('show', !!s.showQR);
+}
+var bT=null;
+function banner(p,names){
+  $('bEmo').textContent = p==='tombola'?'🎉':'🏆';
+  $('bBig').textContent = p.toUpperCase()+'!';
+  $('bNm').textContent = names.join(', ');
+  $('banner').classList.add('show');
+  clearTimeout(bT); bT=setTimeout(function(){$('banner').classList.remove('show');}, 4500);
+}
+function connect(){try{var es=new EventSource('/api/stream');es.onmessage=function(e){try{render(JSON.parse(e.data));}catch(x){}};es.onerror=function(){es.close();setTimeout(connect,3000);};}catch(e){setTimeout(connect,3000);}}
+connect();
+setInterval(function(){fetch('/api/state',{cache:'no-store'}).then(function(r){return r.json();}).then(render).catch(function(){});},4000);
+fetch('/api/info').then(function(r){return r.json();}).then(function(j){
+  var url=j.publicUrl; if(!url){var ip=(j.addresses&&j.addresses[0]&&j.addresses[0].ip);if(ip)url='http://'+ip+':'+j.port+'/';}
+  if(url&&window.qrcode){var qr=qrcode(0,'M');qr.addData(url);qr.make();$('qr').innerHTML=qr.createSvgTag({cellSize:8,margin:1,scalable:true});$('qrurl').textContent=url;}
+  if(j.donateUrl){var dn=$('donate');dn.href=j.donateUrl;dn.style.display='block';}
+}).catch(function(){});
+</script>
+</body>
+</html>

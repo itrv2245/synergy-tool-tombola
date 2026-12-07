@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestore — Synergy Tool Tombola</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(1200px 800px at 50% -10%,#1a5a78,#0d3346 70%);color:#fff;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:14px 18px 40px}
+  header{display:flex;align-items:center;gap:14px;padding:4px 0 10px}
+  header img{width:42px;height:42px;border-radius:10px;background:#fff;padding:3px}
+  header h1{font-size:20px;margin:0;font-weight:800}
+  header .st{margin-left:auto;display:flex;gap:18px;align-items:center;font-size:14px;opacity:.9}
+  header .st b{font-size:18px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:12px;margin-bottom:14px}
+  .btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;color:#fff;background:rgba(255,255,255,.15)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.extract{background:linear-gradient(135deg,#e0a93a,#d64550);font-size:20px;padding:16px 28px}
+  .btn.start{background:linear-gradient(135deg,#2a9db5,#1a7e94);font-size:17px}
+  .btn.green{background:#2fb36a}.btn.ghost{background:rgba(255,255,255,.12)}.btn.red{background:#d64550}
+  .btn.sm{padding:8px 12px;font-size:13px}
+  .grow{flex:1}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;user-select:none}
+  .layout{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:980px){.layout.mon{grid-template-columns:1.3fr 1fr}}
+  .panel{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px}
+  .boardtop{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+  .bigball{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#e0a93a,#d64550);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;border:4px solid #fff;flex:none}
+  .bigball.none{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);font-size:16px;font-weight:700}
+  .board{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+  .n{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.35);font-weight:800;font-size:clamp(11px,1.5vw,18px)}
+  .n.out{background:linear-gradient(135deg,#2a9db5,#1a7e94);color:#fff}
+  .przrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-size:12px;font-weight:800;background:rgba(255,255,255,.12);padding:5px 10px;border-radius:999px}
+  .chip b{color:#ffd27a;text-transform:capitalize}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.12)}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;opacity:.7}
+  td.c{text-align:center}
+  .spie{display:flex;gap:4px;flex-wrap:wrap}
+  .sp{font-size:10px;font-weight:800;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.12);opacity:.35}
+  .sp.on{opacity:1;background:#e0a93a;color:#3a2600}
+  .gate{position:fixed;inset:0;background:linear-gradient(135deg,#12455f,#2a9db5);display:grid;place-items:center;padding:20px;z-index:10}
+  .gate .box{background:#fff;color:#12212a;border-radius:16px;padding:24px;max-width:340px;width:100%;text-align:center}
+  .gate img{width:56px;height:56px;border-radius:12px;margin-bottom:6px}
+  .gate input{width:100%;text-align:center;font-size:20px;letter-spacing:4px;padding:10px;border:1.5px solid #d7e4ea;border-radius:10px;margin:8px 0}
+  .gate .btn{background:linear-gradient(135deg,#12455f,#2a9db5);width:100%}
+  .warn{background:#fff6e8;color:#7a5a1e;border:1px solid #f0dcb8;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+  .muted{opacity:.7;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate">
+  <div class="box">
+    <img src="/icon.png" alt="">
+    <h2 style="margin:4px 0">Gestore Tombola</h2>
+    <p class="muted" style="color:#5a7380">Inserisci il PIN</p>
+    <input type="text" inputmode="numeric" id="pin" maxlength="20">
+    <button class="btn" id="enter">Entra</button>
+    <div id="gerr" style="color:#b23b37;font-size:13px;margin-top:6px"></div>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header>
+    <img src="/icon.png" alt="Tombola"><h1>Tombola — Gestore</h1>
+    <div class="st"><span>Partita <b id="round">1</b></span><span>Estratti <b id="cnt">0</b>/90</span><span id="phase" style="font-weight:800"></span></div>
+  </header>
+
+  <div class="warn" id="warnpin" style="display:none">⚠ Stai usando il PIN predefinito 1234. Cambialo in AVVIA.bat o nelle variabili d'ambiente online.</div>
+
+  <div class="bar">
+    <button class="btn start" id="startBtn">▶ Avvia partita</button>
+    <button class="btn extract" id="extractBtn">🎲 ESTRAI</button>
+    <button class="btn ghost sm" id="undoBtn">↩ Annulla</button>
+    <button class="btn red sm" id="endBtn">⏹ Termina</button>
+    <button class="btn green" id="newBtn">🔄 Nuova partita</button>
+    <span class="grow"></span>
+    <span class="muted" id="ready"></span>
+    <button class="btn ghost sm" id="openBoard">🖥 Apri tabellone</button>
+    <button class="btn ghost sm" id="qrBtn">📱 QR in sala</button>
+    <label class="toggle"><input type="checkbox" id="monChk"> Monitor giocatori</label>
+    <button class="btn ghost sm" id="resetBtn">⟳ Reset</button>
+  </div>
+
+  <div class="layout" id="layout">
+    <div class="panel">
+      <div class="boardtop">
+        <div class="bigball none" id="big">—</div>
+        <div><div style="font-weight:800;font-size:16px">Tabellone</div><div class="muted" id="phase2"></div></div>
+      </div>
+      <div class="board" id="board"></div>
+      <div class="przrow" id="przrow"></div>
+    </div>
+    <div class="panel" id="monitor" style="display:none">
+      <div style="font-weight:800;margin-bottom:8px">👥 Monitor giocatori (<span id="pcount">0</span>)</div>
+      <div style="overflow:auto;max-height:70vh">
+        <table><thead><tr><th>Nome</th><th class="c">Schede</th><th class="c">Numeri</th><th>Premi raggiunti</th></tr></thead><tbody id="ptbody"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var PRIZES=['ambo','terno','quaterna','cinquina','tombola'];
+var SH={ambo:'A',terno:'T',quaterna:'Q',cinquina:'C',tombola:'TOM'};
+var $=function(i){return document.getElementById(i);};
+var PIN=localStorage.getItem('tb_pin')||'';
+var curShowQR=true;
+var cells={};
+(function(){var b=$('board');for(var n=1;n<=90;n++){var d=document.createElement('div');d.className='n';d.textContent=n;b.appendChild(d);cells[n]=d;}})();
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+async function act(path,body){try{await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','x-admin-pin':PIN},body:JSON.stringify(body||{})});}catch(e){}}
+
+function render(s){
+  if($('app').style.display==='none')return;
+  $('round').textContent=s.round||1;$('cnt').textContent=s.count||0;
+  var ph=s.phase;
+  var txt=ph==='running'?'🎲 In gioco':ph==='ended'?'🏆 Tombola!':'✍️ Scelta cartelle';
+  $('phase').textContent=txt;$('phase2').textContent=txt;
+  // pulsanti per fase
+  $('startBtn').style.display=ph==='setup'?'inline-block':'none';
+  $('extractBtn').style.display=ph==='running'?'inline-block':'none';
+  $('undoBtn').style.display=ph==='running'?'inline-block':'none';
+  $('endBtn').style.display=ph==='running'?'inline-block':'none';
+  $('newBtn').style.display=(ph==='ended'||ph==='running')?'inline-block':'none';
+  $('extractBtn').disabled=(s.count>=90);
+  // ready
+  var conf=(s.players||[]).filter(function(p){return p.confirmed;}).length;
+  $('ready').textContent=(s.players||[]).length+' giocatori · '+conf+' confermati';
+  // board
+  var set=new Set(s.extracted||[]);
+  for(var n=1;n<=90;n++)cells[n].className='n'+(set.has(n)?' out':'');
+  if(s.last){var bb=$('big');bb.textContent=s.last;bb.className='bigball';}else{$('big').textContent='—';$('big').className='bigball none';}
+  // premi
+  var closed=s.closed||{};
+  var pr='';PRIZES.forEach(function(p){var w=(s.prizes&&s.prizes[p])||[];pr+='<span class="chip"><b>'+p+'</b> '+(w.length?esc(w.map(function(x){return x.name;}).join(', '))+(closed[p]?' ✓':''):'—')+'</span>';});
+  $('przrow').innerHTML=pr;
+  // QR in sala
+  curShowQR=!!s.showQR;
+  var qb=$('qrBtn'); qb.textContent='📱 QR in sala: '+(curShowQR?'SÌ':'no'); qb.className='btn sm '+(curShowQR?'green':'ghost');
+  // monitor
+  $('pcount').textContent=(s.players||[]).length;
+  var rows='';(s.players||[]).forEach(function(p){
+    var spie='';PRIZES.forEach(function(k){spie+='<span class="sp'+(p.achieved&&p.achieved[k]?' on':'')+'">'+SH[k]+'</span>';});
+    rows+='<tr><td>'+esc(p.name)+'</td><td class="c">'+p.cards+'</td><td class="c">'+p.matched+'</td><td><div class="spie">'+spie+'</div></td></tr>';
+  });
+  $('ptbody').innerHTML=rows||'<tr><td colspan="4" class="muted">Nessun giocatore collegato.</td></tr>';
+}
+
+// controlli
+$('startBtn').addEventListener('click',function(){act('/api/admin/start');});
+$('extractBtn').addEventListener('click',function(){act('/api/admin/extract');});
+$('undoBtn').addEventListener('click',function(){act('/api/admin/undo');});
+$('endBtn').addEventListener('click',function(){if(confirm('Terminare la partita?'))act('/api/admin/end');});
+$('newBtn').addEventListener('click',function(){if(confirm('Nuova partita? I giocatori potranno ri-scegliere le cartelle.'))act('/api/admin/newgame');});
+$('resetBtn').addEventListener('click',function(){if(confirm('RESET totale: elimina giocatori, cartelle ed estrazioni. Sicuro?'))act('/api/admin/reset');});
+$('openBoard').addEventListener('click',function(){window.open('/tabellone','_blank');});
+$('qrBtn').addEventListener('click',function(){act('/api/admin/qr',{on:!curShowQR});});
+$('monChk').addEventListener('change',function(){var on=this.checked;localStorage.setItem('tb_mon',on?'1':'0');$('monitor').style.display=on?'block':'none';$('layout').classList.toggle('mon',on);});
+
+function applyMon(){var on=localStorage.getItem('tb_mon')==='1';$('monChk').checked=on;$('monitor').style.display=on?'block':'none';$('layout').classList.toggle('mon',on);}
+
+function connect(){try{var es=new EventSource('/api/admin/stream?pin='+encodeURIComponent(PIN));es.onmessage=function(e){try{render(JSON.parse(e.data));}catch(x){}};es.onerror=function(){es.close();setTimeout(connect,3000);};}catch(e){setTimeout(connect,3000);}}
+
+async function tryPin(pin){try{var r=await fetch('/api/admin/info',{headers:{'x-admin-pin':pin}});return r.ok;}catch(e){return false;}}
+async function start(){
+  $('gate').style.display='none';$('app').style.display='block';applyMon();
+  try{var j=await(await fetch('/api/admin/info',{headers:{'x-admin-pin':PIN}})).json();if(j.defaultPin)$('warnpin').style.display='block';}catch(e){}
+  connect();
+  fetch('/api/admin/state',{headers:{'x-admin-pin':PIN}}).then(function(r){return r.json();}).then(render).catch(function(){});
+}
+$('enter').addEventListener('click',async function(){var p=$('pin').value.trim();if(!p)return;if(await tryPin(p)){PIN=p;localStorage.setItem('tb_pin',p);start();}else{$('gerr').textContent='PIN errato';}});
+$('pin').addEventListener('keydown',function(e){if(e.key==='Enter')$('enter').click();});
+(async function(){if(PIN&&await tryPin(PIN))start();else{$('gate').style.display='grid';$('pin').focus();}})();
+</script>
+</body>
+</html>

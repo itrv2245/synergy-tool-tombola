@@ -1,0 +1,9 @@
+{
+  "name": "synergy-tool-tombola",
+  "version": "1.0.0",
+  "description": "Synergy Tool Tombola - tombola digitale con tabellone, cartelle via QR e premi in tempo reale",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

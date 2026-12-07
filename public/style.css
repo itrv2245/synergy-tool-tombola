@@ -1,0 +1,70 @@
+:root{
+  --navy:#12455f; --navy-d:#0d3346; --teal:#2a9db5; --teal-d:#1a7e94;
+  --red:#d64550; --gold:#e0a93a; --green:#2fb36a;
+  --ink:#12212a; --muted:#5a7380; --paper:#eef3f6; --line:#d7e4ea; --card:#fff;
+  --grad:linear-gradient(120deg,#12455f,#2a9db5);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:var(--paper);color:var(--ink);-webkit-tap-highlight-color:transparent}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px 40px}
+a{color:var(--teal-d)}
+.top{background:var(--grad);color:#fff;padding:14px 0;position:sticky;top:0;z-index:20}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-bottom:0}
+.top img{width:40px;height:40px;border-radius:10px;background:#fff;padding:3px}
+.top h1{font-size:18px;margin:0;font-weight:800}
+.top .sub{font-size:12px;opacity:.9}
+.phase{margin-left:auto;font-size:12px;font-weight:800;background:rgba(255,255,255,.18);padding:6px 11px;border-radius:999px;white-space:nowrap}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 8px 22px rgba(18,33,42,.05)}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-weight:700;font-size:13px;margin:0 0 6px;color:var(--navy)}
+input[type=text]{width:100%;font:inherit;padding:12px 13px;border:1.5px solid var(--line);border-radius:11px;background:#fbfdfe}
+input[type=text]:focus{outline:none;border-color:var(--teal)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;text-decoration:none}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--grad);color:#fff}
+.btn.block{width:100%;font-size:16px}
+.btn.ghost{background:#eef6f8;color:var(--navy)}
+.btn.red{background:var(--red);color:#fff}
+.btn.gold{background:var(--gold);color:#3a2600}
+.btn.green{background:var(--green);color:#fff}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:9px}
+.msg{padding:10px 13px;border-radius:11px;font-size:14px;margin-top:10px;display:none}
+.msg.show{display:block}
+.msg.ok{background:#e7f7ee;color:#1d7a46;border:1px solid #bfe8d0}
+.msg.err{background:#fdeceb;color:#b23b37;border:1px solid #f3cfcd}
+.lock{background:#fff6e8;border:1px solid #f0dcb8;color:#7a5a1e;border-radius:12px;padding:14px;text-align:center;font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.foot{text-align:center;color:var(--muted);font-size:12px;padding:16px 0}
+
+/* cartella 3x9 */
+.cartella{border:2px solid var(--navy);border-radius:12px;overflow:hidden;background:#fffdf7;margin:0 0 6px}
+.cgrid{display:grid;grid-template-columns:repeat(9,1fr)}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(13px,3.6vw,20px);border-right:1px solid #e9e2cf;border-bottom:1px solid #e9e2cf;color:var(--navy)}
+.cell.empty{background:repeating-linear-gradient(45deg,#faf7ee,#faf7ee 6px,#f3eede 6px,#f3eede 12px);color:transparent}
+.cell.hit{background:var(--red);color:#fff;border-radius:50%;box-shadow:inset 0 0 0 2px #fff}
+.cell.lastcol{border-right:0}
+.cardhead{display:flex;align-items:center;gap:8px;margin:12px 0 4px}
+.cardhead .lbl{font-weight:800;color:var(--navy);font-size:14px}
+.cardhead .sp{flex:1}
+.claims{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.claims .btn{animation:pulse 1.1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.won-badges{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.wb{font-size:11px;font-weight:800;background:#fff3cd;color:#8a6d1b;border:1px solid #f0dcb8;padding:4px 9px;border-radius:999px}
+
+/* ultimo numero + premi vinti (sala) */
+.lastnum{display:flex;align-items:center;gap:14px;justify-content:center;margin:6px 0 2px}
+.lastnum .ball{width:64px;height:64px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;border:3px solid var(--teal)}
+.lastnum .ball.none{background:#ccd;border-color:#bbc;font-size:15px}
+.wins .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wins .row:last-child{border-bottom:0}
+.wins .p{font-weight:800;color:var(--navy);text-transform:capitalize}
+
+/* overlay vittoria */
+.ov{position:fixed;inset:0;background:linear-gradient(135deg,#12455f,#2a9db5 60%,#e0a93a);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-align:center;z-index:50;padding:24px}
+.ov.show{display:flex}
+.ov .big{font-size:clamp(40px,12vw,90px);font-weight:900;letter-spacing:1px;margin:6px 0;text-shadow:0 4px 18px rgba(0,0,0,.25)}
+.ov .emoji{font-size:clamp(50px,16vw,110px)}
+.ov .sub{font-size:18px;opacity:.95;max-width:30ch}
+.ov .btn{margin-top:20px}

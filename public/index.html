@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Synergy Tool Tombola — gioca</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <img src="/icon.png" alt="Tombola">
+    <div><h1>Synergy Tool Tombola</h1><div class="sub" id="who">Gioca dal telefono</div></div>
+    <span class="phase" id="phase">…</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- entra -->
+  <div class="card" id="join">
+    <h2>Entra nel gioco</h2>
+    <label>Il tuo nome</label>
+    <input type="text" id="name" maxlength="32" autocomplete="off" placeholder="Es. Pippo">
+    <button class="btn primary block" id="joinBtn" style="margin-top:12px">Entra 🎱</button>
+    <div class="msg" id="joinMsg"></div>
+  </div>
+
+  <!-- ultimo numero + premi (durante il gioco) -->
+  <div class="card" id="lastBox" style="display:none">
+    <div class="lastnum"><div class="muted">Ultimo numero</div><div class="ball none" id="ball">—</div><div class="muted"><span id="cnt">0</span>/90</div></div>
+    <div class="wins" id="wins"></div>
+  </div>
+
+  <!-- gestione schede (setup) -->
+  <div class="card" id="setup" style="display:none">
+    <h2>Le tue cartelle <span class="muted" id="setupCount"></span></h2>
+    <div class="muted" style="margin-bottom:8px">Prendi fino a <b id="maxc">4</b> cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.</div>
+    <div id="myCards"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn ghost" id="takeBtn">➕ Prendi cartella</button>
+      <button class="btn green" id="confirmBtn">✅ Conferma le schede</button>
+    </div>
+    <div class="msg" id="setupMsg"></div>
+  </div>
+
+  <!-- confermato, in attesa -->
+  <div class="card" id="waiting" style="display:none">
+    <div class="lock">✅ Schede confermate! Attendi che il gestore avvii la partita.</div>
+    <button class="btn ghost sm" id="editBtn" style="margin-top:12px">✏️ Modifica le schede</button>
+  </div>
+
+  <!-- partita in corso senza schede -->
+  <div class="card" id="locked" style="display:none">
+    <div class="lock">🔒 Partita in corso.<br>Potrai prendere le cartelle alla prossima partita.</div>
+  </div>
+
+  <!-- gioco -->
+  <div id="play" style="display:none"></div>
+
+  <div class="foot">
+    <div>Synergy Tool Tombola · <a id="donate" href="#" target="_blank" rel="noopener" style="display:none">❤️ Offri un caffè</a></div>
+  </div>
+</div>
+
+<!-- overlay vittoria -->
+<div class="ov" id="ov">
+  <div class="emoji" id="ovEmoji">🏆</div>
+  <div class="big" id="ovBig">AMBO!</div>
+  <div class="sub" id="ovSub"></div>
+  <button class="btn gold" id="ovClose">Evviva! 🎉</button>
+</div>
+
+<script>
+var PRIZES=['ambo','terno','quaterna','cinquina','tombola'];
+var LABEL={ambo:'AMBO',terno:'TERNO',quaterna:'QUATERNA',cinquina:'CINQUINA',tombola:'TOMBOLA'};
+var PRED={terno:'ambo',quaterna:'terno',cinquina:'quaterna'}; // premio precedente che, se vinto su questa cartella, blocca questo
+var SUCC={ambo:'terno',terno:'quaterna',quaterna:'cinquina'}; // premio che resterà bloccato dopo aver vinto questo
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+var pid=localStorage.getItem('tb_pid')||'', tok=localStorage.getItem('tb_tok')||'';
+var myCards=[], confirmed=false, pub=null, maxCards=4;
+var extractedSet=new Set();
+var claimed=new Set(JSON.parse(localStorage.getItem('tb_claimed')||'[]'));
+function saveClaimed(){localStorage.setItem('tb_claimed',JSON.stringify([...claimed]));}
+
+$('name').value=localStorage.getItem('tb_name')||'';
+
+// ---- premi di una cartella (lato client, uguale al server)
+function prizesOf(grid){
+  var best=0,total=0;
+  for(var r=0;r<3;r++){var m=0;for(var c=0;c<9;c++){var n=grid[r][c];if(n>0&&extractedSet.has(n))m++;}if(m>best)best=m;total+=m;}
+  return {ambo:best>=2,terno:best>=3,quaterna:best>=4,cinquina:best>=5,tombola:total===15};
+}
+
+function cartellaHTML(card){
+  var h='<div class="cartella"><div class="cgrid">';
+  for(var r=0;r<3;r++)for(var c=0;c<9;c++){
+    var n=card.grid[r][c];var cls='cell'+(c===8?' lastcol':'');
+    if(n===0){h+='<div class="'+cls+' empty">·</div>';}
+    else{var hit=extractedSet.has(n);h+='<div class="'+cls+(hit?' hit':'')+'">'+n+'</div>';}
+  }
+  h+='</div></div>';
+  return h;
+}
+
+function render(){
+  // fase
+  var ph=pub?pub.phase:'setup';
+  $('phase').textContent = ph==='running'?('Partita · '+(pub.count||0)+'/90') : ph==='ended'?'Tombola finale 🏆' : 'Scelta cartelle';
+  $('who').textContent = pid ? ('Ciao '+(localStorage.getItem('tb_name')||'')+'!') : 'Gioca dal telefono';
+
+  var joined=!!pid;
+  $('join').style.display = joined?'none':'block';
+
+  // ultimo numero + premi (durante gioco)
+  var playing = joined && pub && (ph==='running'||ph==='ended');
+  $('lastBox').style.display = playing?'block':'none';
+  if(playing){
+    var b=$('ball');
+    if(pub.last){b.textContent=pub.last;b.className='ball';}else{b.textContent='—';b.className='ball none';}
+    $('cnt').textContent=pub.count||0;
+    var w='';
+    PRIZES.forEach(function(p){var names=(pub.prizes&&pub.prizes[p])||[];if(names.length)w+='<div class="row"><span class="p">'+LABEL[p].toLowerCase()+'</span><span>'+esc(names.join(', '))+'</span></div>';});
+    $('wins').innerHTML=w||'<div class="muted">Ancora nessun premio… forza!</div>';
+  }
+
+  // viste
+  $('setup').style.display='none'; $('waiting').style.display='none'; $('locked').style.display='none'; $('play').style.display='none';
+  if(!joined) return;
+
+  if(ph==='setup'){
+    if(confirmed){ $('waiting').style.display='block'; }
+    else{
+      $('setup').style.display='block';
+      $('setupCount').textContent='('+myCards.length+'/'+maxCards+')';
+      $('maxc').textContent=maxCards;
+      var h='';
+      myCards.forEach(function(card,i){
+        h+='<div class="cardhead"><span class="lbl">Cartella '+(i+1)+'</span><span class="sp"></span><button class="btn red sm" data-del="'+card.cardId+'">🗑 Elimina</button></div>';
+        h+=cartellaHTML(card);
+      });
+      if(!myCards.length) h='<div class="muted">Non hai ancora cartelle: premi "Prendi cartella".</div>';
+      $('myCards').innerHTML=h;
+      $('takeBtn').disabled = myCards.length>=maxCards;
+      $('confirmBtn').disabled = myCards.length===0;
+      document.querySelectorAll('[data-del]').forEach(function(btn){btn.addEventListener('click',function(){removeCard(this.getAttribute('data-del'));});});
+    }
+  } else {
+    // running / ended
+    if(myCards.length){
+      $('play').style.display='block';
+      var h='';
+      myCards.forEach(function(card,i){
+        var pr=prizesOf(card.grid);
+        h+='<div class="card"><div class="cardhead"><span class="lbl">Cartella '+(i+1)+'</span></div>'+cartellaHTML(card);
+        // badge già rivendicati da questa cartella
+        var wb='';PRIZES.forEach(function(p){if(claimed.has(card.cardId+'|'+p))wb+='<span class="wb">✓ '+LABEL[p]+'</span>';});
+        if(wb)h+='<div class="won-badges">'+wb+'</div>';
+        // pulsanti rivendicazione: premio raggiunto, non già preso da questa cartella,
+        // premio ancora aperto, e non bloccato dal premio precedente vinto sulla stessa cartella
+        var closed=(pub&&pub.closed)||{};
+        var cb='';PRIZES.forEach(function(p){
+          if(!pr[p]||claimed.has(card.cardId+'|'+p)||closed[p]) return;
+          if(PRED[p]&&claimed.has(card.cardId+'|'+PRED[p])) return;
+          cb+='<button class="btn gold sm" data-claim="'+card.cardId+'|'+p+'">🙋 '+LABEL[p]+'!</button>';
+        });
+        if(cb)h+='<div class="claims">'+cb+'</div>';
+        h+='</div>';
+      });
+      $('play').innerHTML=h;
+      document.querySelectorAll('[data-claim]').forEach(function(btn){btn.addEventListener('click',function(){var v=this.getAttribute('data-claim').split('|');claim(v[0],v[1]);});});
+    } else {
+      $('locked').style.display='block';
+    }
+  }
+}
+
+function msg(el,cls,text){el.className='msg '+cls+' show';el.textContent=text;setTimeout(function(){el.classList.remove('show');},3500);}
+
+async function api(url,data){
+  var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});
+  var j={};try{j=await r.json();}catch(e){}
+  return {r:r,j:j};
+}
+async function refreshCards(){
+  if(!pid){render();return;}
+  try{
+    var r=await fetch('/api/mycards?pid='+encodeURIComponent(pid)+'&tok='+encodeURIComponent(tok));
+    if(r.status===401){ pid='';tok='';localStorage.removeItem('tb_pid');localStorage.removeItem('tb_tok');render();return; }
+    var j=await r.json();
+    myCards=j.cards||[]; confirmed=!!j.confirmed;
+    render();
+  }catch(e){}
+}
+
+$('joinBtn').addEventListener('click',async function(){
+  var name=$('name').value.trim();
+  if(!name){msg($('joinMsg'),'err','Scrivi il tuo nome.');return;}
+  this.disabled=true;
+  var x=await api('/api/join',{name:name});
+  this.disabled=false;
+  if(x.j&&x.j.ok){ pid=x.j.playerId;tok=x.j.token;maxCards=x.j.maxCards||4;
+    localStorage.setItem('tb_pid',pid);localStorage.setItem('tb_tok',tok);localStorage.setItem('tb_name',name);
+    await refreshCards();
+  } else { msg($('joinMsg'),'err',(x.j&&x.j.error)||'Errore'); }
+});
+
+$('takeBtn').addEventListener('click',async function(){
+  this.disabled=true;
+  var x=await api('/api/cards/take',{pid:pid,tok:tok});
+  if(x.j&&x.j.ok){ myCards.push(x.j.card); render(); }
+  else { msg($('setupMsg'),'err',(x.j&&x.j.error)||'Errore'); this.disabled=false; }
+});
+async function removeCard(cardId){
+  var x=await api('/api/cards/remove',{pid:pid,tok:tok,cardId:cardId});
+  if(x.j&&x.j.ok){ myCards=myCards.filter(function(c){return c.cardId!==cardId;}); render(); }
+}
+$('confirmBtn').addEventListener('click',async function(){
+  var x=await api('/api/cards/confirm',{pid:pid,tok:tok});
+  if(x.j&&x.j.ok){ confirmed=true; render(); }
+  else msg($('setupMsg'),'err',(x.j&&x.j.error)||'Errore');
+});
+$('editBtn').addEventListener('click',async function(){
+  var x=await api('/api/cards/edit',{pid:pid,tok:tok});
+  if(x.j&&x.j.ok){ confirmed=false; render(); }
+});
+
+async function claim(cardId,prize){
+  if(SUCC[prize]){ if(!confirm('Rivendichi '+LABEL[prize]+' con questa cartella?\nAttenzione: con questa stessa cartella non potrai poi vincere '+LABEL[SUCC[prize]]+'.')) return; }
+  var x=await api('/api/claim',{pid:pid,tok:tok,cardId:cardId,prize:prize});
+  if(x.j&&x.j.valid){ claimed.add(cardId+'|'+prize); saveClaimed(); celebrate(prize); render(); }
+  else { render(); } // il premio non è (più) valido: il pulsante sparisce da solo
+}
+
+// ---- festa vittoria
+var actx=null;
+function unlockAudio(){try{if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC();}if(actx&&actx.state==='suspended')actx.resume();}catch(e){}}
+document.addEventListener('touchend',unlockAudio,{passive:true});document.addEventListener('click',unlockAudio);
+function fanfare(){if(!actx)return;try{var t=actx.currentTime;[[523,0],[659,.14],[784,.28],[1047,.42],[784,.62],[1047,.76]].forEach(function(p,n){var o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=p[0];var len=n===5?.5:.13;g.gain.setValueAtTime(.0001,t+p[1]);g.gain.exponentialRampToValueAtTime(.35,t+p[1]+.02);g.gain.exponentialRampToValueAtTime(.0001,t+p[1]+len);o.connect(g);g.connect(actx.destination);o.start(t+p[1]);o.stop(t+p[1]+len+.02);});}catch(e){}}
+function celebrate(prize){
+  $('ovEmoji').textContent = prize==='tombola'?'🎉':'🏆';
+  $('ovBig').textContent = LABEL[prize]+'!';
+  $('ovSub').textContent = 'Complimenti '+(localStorage.getItem('tb_name')||'')+'! Chiama il gestore.';
+  $('ov').classList.add('show');
+  fanfare(); try{if(navigator.vibrate)navigator.vibrate([200,100,200,100,350]);}catch(e){}
+}
+$('ovClose').addEventListener('click',function(){$('ov').classList.remove('show');});
+
+// ---- tempo reale
+var lastRound=parseInt(localStorage.getItem('tb_round')||'0',10),lastPhase='';
+function applyPub(s){
+  pub=s; extractedSet=new Set(s.extracted||[]);
+  var roundChanged=(s.round!==lastRound);
+  if(roundChanged){
+    if(lastRound>0){ claimed.clear(); saveClaimed(); } // nuova partita: azzero le rivendicazioni locali
+    lastRound=s.round; localStorage.setItem('tb_round',String(s.round));
+  }
+  if(roundChanged||s.phase!==lastPhase){ lastPhase=s.phase; refreshCards(); }
+  else render();
+}
+function connect(){try{var es=new EventSource('/api/stream');es.onmessage=function(e){try{applyPub(JSON.parse(e.data));}catch(x){}};es.onerror=function(){es.close();setTimeout(connect,3000);};}catch(e){setTimeout(connect,3000);}}
+setInterval(function(){fetch('/api/state',{cache:'no-store'}).then(function(r){return r.json();}).then(applyPub).catch(function(){});},4000);
+fetch('/api/info').then(function(r){return r.json();}).then(function(j){maxCards=j.maxCards||4;if(j.donateUrl){$('donate').href=j.donateUrl;$('donate').style.display='inline';}}).catch(function(){});
+
+render();
+if(pid) refreshCards();
+connect();
+</script>
+</body>
+</html>
