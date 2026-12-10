@@ -2,7 +2,7 @@
 
 **Tombola digitale con tabellone, cartelle via QR e premi in tempo reale**
 
-![Versione](https://img.shields.io/badge/versione-1.1-2a9db5) ![Licenza](https://img.shields.io/badge/licenza-MIT-12455f) ![Gratis](https://img.shields.io/badge/prezzo-gratis-2fd27f)
+![Versione](https://img.shields.io/badge/versione-1.2-2a9db5) ![Licenza](https://img.shields.io/badge/licenza-MIT-12455f) ![Gratis](https://img.shields.io/badge/prezzo-gratis-2fd27f)
 
 **Parte della suite gratuita [Synergy Tool](https://synergytool.it)**
 
@@ -19,6 +19,7 @@ La tombola italiana, digitale e in tempo reale: il gestore proietta il **tabello
 
 **Gestore (PC)**
 - **Tabellone** da proiettare (numeri 1–90, ultimo numero in grande, premi, QR)
+- **Premi in palio a scelta**: ambo, terno, quaterna e cinquina si possono togliere (la tombola c'è sempre). Senza un premio spariscono anche quelli più piccoli
 - **Numero di cartelle per giocatore** scelto dal gestore (da 1 a 4): come limite massimo oppure **obbligatorio** (esattamente quel numero)
 - Estrazione casuale con un clic, "annulla ultimo", termina/nuova partita
 - **Monitor giocatori opzionale** (secondo pannello): nomi collegati, quante cartelle hanno, quanti numeri hanno preso e le spie di chi ha fatto ogni premio

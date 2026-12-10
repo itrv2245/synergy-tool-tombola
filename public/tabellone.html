@@ -91,7 +91,9 @@ function render(s){
   else{$('big').textContent='—';$('big').className='bigball none';}
   // premi + rilevamento nuovo vincitore -> banner
   var h='';var closed=s.closed||{};
+  var en=s.enabled||{};
   PRIZES.forEach(function(p){
+    if(p!=='tombola'&&en[p]===false) return; // premio non in palio: non lo mostro
     var names=(s.prizes&&s.prizes[p])||[];
     var cls='prz'+(names.length?(closed[p]?' closed':''):' empty');
     h+='<div class="'+cls+'"><span class="lab">'+p+(closed[p]&&names.length?' ✓':'')+'</span><span class="nm">'+(names.length?esc(names.join(', ')):'—')+'</span></div>';

@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { generateCard, cardPrizes, PRIZES } = require('./tombola-core.js');
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = '1.1';
+const VERSION = '1.2';
 const DONATE_URL = String(process.env.DONATE_URL || 'https://paypal.me/RenatoSynergyTool').trim();
 const DEFAULT_PIN = '1234';
 const ADMIN_PIN = String(process.env.ADMIN_PIN || DEFAULT_PIN);
@@ -32,7 +32,18 @@ const state = {
   showQR: true,
   usedSigs: new Set(),
   cardLimit: { max: MAX_CARDS, exact: false }, // scelta dal gestore: max cartelle per giocatore; exact = obbligatorio averne esattamente max
+  prizesOn: { ambo: true, terno: true, quaterna: true, cinquina: true }, // premi in palio scelti dal gestore (la tombola c'è sempre)
 };
+// Premi opzionali: se manca un premio, mancano per forza anche tutti quelli più piccoli
+// (senza terno niente ambo, senza quaterna niente terno e ambo, ecc.). Togliere l'ambo non tocca gli altri.
+const OPTIONAL = ['cinquina', 'quaterna', 'terno', 'ambo']; // dal più grande al più piccolo
+function normalizePrizes(on) {
+  const out = {}; let keep = true;
+  for (const P of OPTIONAL) { out[P] = keep && !!on[P]; if (!out[P]) keep = false; }
+  return out;
+}
+function enabledMap() { const o = {}; for (const P of PRIZES) o[P] = prizeEnabled(P); return o; } // in ordine: ambo..tombola
+function prizeEnabled(P) { return P === 'tombola' || !!state.prizesOn[P]; }
 // premio di riga precedente: vincerlo blocca il successivo sulla STESSA cartella
 const PRED = { terno: 'ambo', quaterna: 'terno', cinquina: 'quaterna' };
 // un premio è "aperto" se nessuno l'ha ancora preso, oppure solo finché non si estrae il numero dopo la prima rivendicazione
@@ -112,6 +123,7 @@ function publicSnapshot() {
     cards: [...state.players.values()].reduce((s, p) => s + p.cards.length, 0),
     maxCards: state.cardLimit.max,
     exactCards: state.cardLimit.exact,
+    enabled: enabledMap(),
     version: VERSION,
   };
 }
@@ -132,7 +144,7 @@ function adminSnapshot() {
     last: state.extracted.length ? state.extracted[state.extracted.length - 1] : null,
     count: state.extracted.length,
     prizes: state.prizes, closed: closedMap(), showQR: state.showQR, players,
-    maxCards: state.cardLimit.max, exactCards: state.cardLimit.exact, version: VERSION,
+    maxCards: state.cardLimit.max, exactCards: state.cardLimit.exact, enabled: enabledMap(), version: VERSION,
   };
 }
 function gridRows(grid) { return grid.map((row) => row.filter((n) => n > 0)); }
@@ -246,6 +258,7 @@ async function handleApi(req, res, url) {
     if (!pl) return sendJson(res, 401, { error: 'Sessione non valida' });
     const prize = String(b.prize || '');
     if (!PRIZES.includes(prize)) return sendJson(res, 400, { error: 'Premio non valido' });
+    if (!prizeEnabled(prize)) return sendJson(res, 200, { ok: true, valid: false, reason: 'disabled' }); // premio non in palio
     const card = pl.cards.find((c) => c.cardId === b.cardId);
     if (!card) return sendJson(res, 404, { error: 'Cartella non trovata' });
     const pr = cardPrizes({ rows: gridRows(card.grid) }, state.extractedSet);
@@ -293,6 +306,11 @@ async function handleApi(req, res, url) {
         // con numero obbligatorio, chi non ne ha esattamente max deve completare e riconfermare
         if (exact && pl.cards.length !== max) pl.confirmed = false;
       }
+      break;
+    }
+    case '/api/admin/prizes': { // il gestore sceglie quali premi sono in palio (ambo/terno/quaterna/cinquina)
+      if (state.phase !== 'setup') return sendJson(res, 403, { error: 'Puoi cambiarlo solo prima di avviare la partita.' });
+      state.prizesOn = normalizePrizes(b || {});
       break;
     }
     case '/api/admin/qr':

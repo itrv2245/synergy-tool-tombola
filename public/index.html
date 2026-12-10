@@ -83,6 +83,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 
 var pid=localStorage.getItem('tb_pid')||'', tok=localStorage.getItem('tb_tok')||'';
 var myCards=[], confirmed=false, pub=null, maxCards=4, exactCards=false;
+function isOn(p){return p==='tombola'||!(pub&&pub.enabled)||!!pub.enabled[p];} // premio in palio?
 var extractedSet=new Set();
 var claimed=new Set(JSON.parse(localStorage.getItem('tb_claimed')||'[]'));
 function saveClaimed(){localStorage.setItem('tb_claimed',JSON.stringify([...claimed]));}
@@ -124,7 +125,7 @@ function render(){
     if(pub.last){b.textContent=pub.last;b.className='ball';}else{b.textContent='—';b.className='ball none';}
     $('cnt').textContent=pub.count||0;
     var w='';
-    PRIZES.forEach(function(p){var names=(pub.prizes&&pub.prizes[p])||[];if(names.length)w+='<div class="row"><span class="p">'+LABEL[p].toLowerCase()+'</span><span>'+esc(names.join(', '))+'</span></div>';});
+    PRIZES.forEach(function(p){if(!isOn(p))return;var names=(pub.prizes&&pub.prizes[p])||[];if(names.length)w+='<div class="row"><span class="p">'+LABEL[p].toLowerCase()+'</span><span>'+esc(names.join(', '))+'</span></div>';});
     $('wins').innerHTML=w||'<div class="muted">Ancora nessun premio… forza!</div>';
   }
 
@@ -138,10 +139,11 @@ function render(){
       $('setup').style.display='block';
       $('setupCount').textContent='('+myCards.length+'/'+maxCards+')';
       var word=function(n){return n===1?'cartella':'cartelle';};
-      $('setupHint').innerHTML = exactCards
+      var inPalio=PRIZES.filter(isOn).map(function(p){return LABEL[p].toLowerCase();}).join(', ');
+      $('setupHint').innerHTML = '🏆 In palio: <b>'+inPalio+'</b><br>' + (exactCards
         ? 'Il gestore ha fissato <b>'+maxCards+' '+word(maxCards)+'</b> a testa: prendine esattamente '+maxCards+'. Puoi eliminarle e prenderne altre. Quando sei pronto, conferma.'
         : (maxCards===1 ? 'Puoi prendere <b>1 cartella</b>. Puoi eliminarla e prenderne un\'altra. Quando sei pronto, conferma.'
-                        : 'Prendi fino a <b>'+maxCards+'</b> cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.');
+                        : 'Prendi fino a <b>'+maxCards+'</b> cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.'));
       var missing=maxCards-myCards.length;
       $('takeBtn').textContent = (exactCards&&missing>0&&myCards.length>0) ? '➕ Prendi cartella (mancano '+missing+')' : '➕ Prendi cartella';
       var h='';
@@ -170,7 +172,7 @@ function render(){
         // premio ancora aperto, e non bloccato dal premio precedente vinto sulla stessa cartella
         var closed=(pub&&pub.closed)||{};
         var cb='';PRIZES.forEach(function(p){
-          if(!pr[p]||claimed.has(card.cardId+'|'+p)||closed[p]) return;
+          if(!isOn(p)||!pr[p]||claimed.has(card.cardId+'|'+p)||closed[p]) return;
           if(PRED[p]&&claimed.has(card.cardId+'|'+PRED[p])) return;
           cb+='<button class="btn gold sm" data-claim="'+card.cardId+'|'+p+'">🙋 '+LABEL[p]+'!</button>';
         });
