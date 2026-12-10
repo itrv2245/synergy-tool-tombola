@@ -49,6 +49,11 @@
   .gate .btn{background:linear-gradient(135deg,#12455f,#2a9db5);width:100%}
   .warn{background:#fff6e8;color:#7a5a1e;border:1px solid #f0dcb8;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
   .muted{opacity:.7;font-size:13px}
+  .climit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px;font-size:14px;font-weight:700}
+  .climit select{font:inherit;font-weight:800;border-radius:8px;border:0;padding:6px 8px;background:#fff;color:#12212a;cursor:pointer}
+  .climit label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;user-select:none}
+  .climit-info{font-size:13px;font-weight:700;opacity:.85}
+  td.bad{color:#ffb4b4;font-weight:800}
 </style>
 </head>
 <body>
@@ -74,6 +79,12 @@
 
   <div class="bar">
     <button class="btn start" id="startBtn">▶ Avvia partita</button>
+    <div class="climit" id="climit" title="Quante cartelle può avere ogni giocatore">
+      🎫 Cartelle per giocatore:
+      <select id="maxSel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+      <label><input type="checkbox" id="exactChk"> obbligatorie (esattamente)</label>
+    </div>
+    <span class="climit-info" id="climitInfo" style="display:none"></span>
     <button class="btn extract" id="extractBtn">🎲 ESTRAI</button>
     <button class="btn ghost sm" id="undoBtn">↩ Annulla</button>
     <button class="btn red sm" id="endBtn">⏹ Termina</button>
@@ -110,6 +121,7 @@ var SH={ambo:'A',terno:'T',quaterna:'Q',cinquina:'C',tombola:'TOM'};
 var $=function(i){return document.getElementById(i);};
 var PIN=localStorage.getItem('tb_pin')||'';
 var curShowQR=true;
+var curLimit={max:4,exact:false};
 var cells={};
 (function(){var b=$('board');for(var n=1;n<=90;n++){var d=document.createElement('div');d.className='n';d.textContent=n;b.appendChild(d);cells[n]=d;}})();
 
@@ -129,6 +141,14 @@ function render(s){
   $('endBtn').style.display=ph==='running'?'inline-block':'none';
   $('newBtn').style.display=(ph==='ended'||ph==='running')?'inline-block':'none';
   $('extractBtn').disabled=(s.count>=90);
+  // limite cartelle: modificabile solo in fase di scelta
+  var mx=s.maxCards||4, ex=!!s.exactCards;
+  curLimit={max:mx,exact:ex};
+  $('climit').style.display=ph==='setup'?'flex':'none';
+  if(document.activeElement!==$('maxSel'))$('maxSel').value=String(mx);
+  $('exactChk').checked=ex;
+  $('climitInfo').style.display=ph==='setup'?'none':'inline';
+  $('climitInfo').textContent='🎫 '+(ex?'Esattamente ':'Fino a ')+mx+(mx===1?' cartella':' cartelle')+' a testa';
   // ready
   var conf=(s.players||[]).filter(function(p){return p.confirmed;}).length;
   $('ready').textContent=(s.players||[]).length+' giocatori · '+conf+' confermati';
@@ -147,7 +167,8 @@ function render(s){
   $('pcount').textContent=(s.players||[]).length;
   var rows='';(s.players||[]).forEach(function(p){
     var spie='';PRIZES.forEach(function(k){spie+='<span class="sp'+(p.achieved&&p.achieved[k]?' on':'')+'">'+SH[k]+'</span>';});
-    rows+='<tr><td>'+esc(p.name)+'</td><td class="c">'+p.cards+'</td><td class="c">'+p.matched+'</td><td><div class="spie">'+spie+'</div></td></tr>';
+    var badCnt=p.cards>curLimit.max||(curLimit.exact&&p.cards!==curLimit.max);
+    rows+='<tr><td>'+esc(p.name)+'</td><td class="c'+(badCnt?' bad':'')+'">'+p.cards+'</td><td class="c">'+p.matched+'</td><td><div class="spie">'+spie+'</div></td></tr>';
   });
   $('ptbody').innerHTML=rows||'<tr><td colspan="4" class="muted">Nessun giocatore collegato.</td></tr>';
 }
@@ -160,6 +181,13 @@ $('endBtn').addEventListener('click',function(){if(confirm('Terminare la partita
 $('newBtn').addEventListener('click',function(){if(confirm('Nuova partita? I giocatori potranno ri-scegliere le cartelle.'))act('/api/admin/newgame');});
 $('resetBtn').addEventListener('click',function(){if(confirm('RESET totale: elimina giocatori, cartelle ed estrazioni. Sicuro?'))act('/api/admin/reset');});
 $('openBoard').addEventListener('click',function(){window.open('/tabellone','_blank');});
+function sendLimit(){
+  var mx=parseInt($('maxSel').value,10), ex=$('exactChk').checked;
+  if(mx<curLimit.max&&!confirm('Chi ha più di '+mx+(mx===1?' cartella':' cartelle')+' perderà le ultime e dovrà riconfermare. Procedo?')){ $('maxSel').value=String(curLimit.max); return; }
+  act('/api/admin/cards',{max:mx,exact:ex});
+}
+$('maxSel').addEventListener('change',sendLimit);
+$('exactChk').addEventListener('change',sendLimit);
 $('qrBtn').addEventListener('click',function(){act('/api/admin/qr',{on:!curShowQR});});
 $('monChk').addEventListener('change',function(){var on=this.checked;localStorage.setItem('tb_mon',on?'1':'0');$('monitor').style.display=on?'block':'none';$('layout').classList.toggle('mon',on);});
 

@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { generateCard, cardPrizes, PRIZES } = require('./tombola-core.js');
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = '1.0';
+const VERSION = '1.1';
 const DONATE_URL = String(process.env.DONATE_URL || 'https://paypal.me/RenatoSynergyTool').trim();
 const DEFAULT_PIN = '1234';
 const ADMIN_PIN = String(process.env.ADMIN_PIN || DEFAULT_PIN);
@@ -18,7 +18,7 @@ const THROTTLE = process.env.NO_THROTTLE ? 0 : 1500;
 const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 const ONLINE = !!PUBLIC_URL;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const MAX_CARDS = 4;
+const MAX_CARDS = 4; // limite massimo assoluto; il gestore può scegliere da 1 a 4
 
 // ---------------------------------------------------------------- stato in memoria
 const state = {
@@ -31,6 +31,7 @@ const state = {
   prizeWonAt: { ambo: null, terno: null, quaterna: null, cinquina: null, tombola: null }, // conteggio estrazioni alla prima rivendicazione
   showQR: true,
   usedSigs: new Set(),
+  cardLimit: { max: MAX_CARDS, exact: false }, // scelta dal gestore: max cartelle per giocatore; exact = obbligatorio averne esattamente max
 };
 // premio di riga precedente: vincerlo blocca il successivo sulla STESSA cartella
 const PRED = { terno: 'ambo', quaterna: 'terno', cinquina: 'quaterna' };
@@ -109,6 +110,8 @@ function publicSnapshot() {
     showQR: state.showQR,
     players: state.players.size,
     cards: [...state.players.values()].reduce((s, p) => s + p.cards.length, 0),
+    maxCards: state.cardLimit.max,
+    exactCards: state.cardLimit.exact,
     version: VERSION,
   };
 }
@@ -128,7 +131,8 @@ function adminSnapshot() {
     phase: state.phase, round: state.round, extracted: state.extracted,
     last: state.extracted.length ? state.extracted[state.extracted.length - 1] : null,
     count: state.extracted.length,
-    prizes: state.prizes, closed: closedMap(), showQR: state.showQR, players, version: VERSION,
+    prizes: state.prizes, closed: closedMap(), showQR: state.showQR, players,
+    maxCards: state.cardLimit.max, exactCards: state.cardLimit.exact, version: VERSION,
   };
 }
 function gridRows(grid) { return grid.map((row) => row.filter((n) => n > 0)); }
@@ -157,7 +161,7 @@ function serveStatic(res, pathname) {
   });
 }
 function info() {
-  return { version: VERSION, defaultPin: ADMIN_PIN === DEFAULT_PIN, donateUrl: /^https:\/\//.test(DONATE_URL) ? DONATE_URL : '', port: PORT, publicUrl: PUBLIC_URL ? PUBLIC_URL + '/' : '', addresses: ONLINE ? [] : lanAddresses(), maxCards: MAX_CARDS };
+  return { version: VERSION, defaultPin: ADMIN_PIN === DEFAULT_PIN, donateUrl: /^https:\/\//.test(DONATE_URL) ? DONATE_URL : '', port: PORT, publicUrl: PUBLIC_URL ? PUBLIC_URL + '/' : '', addresses: ONLINE ? [] : lanAddresses(), maxCards: state.cardLimit.max, exactCards: state.cardLimit.exact };
 }
 
 // ---------------------------------------------------------------- gioco
@@ -186,7 +190,7 @@ async function handleApi(req, res, url) {
     const id = newId(), token = crypto.randomBytes(8).toString('hex');
     state.players.set(id, { id, token, name, cards: [], confirmed: false });
     broadcast();
-    return sendJson(res, 200, { ok: true, playerId: id, token, maxCards: MAX_CARDS });
+    return sendJson(res, 200, { ok: true, playerId: id, token, maxCards: state.cardLimit.max, exactCards: state.cardLimit.exact });
   }
 
   if (m === 'GET' && p === '/api/mycards') {
@@ -200,7 +204,8 @@ async function handleApi(req, res, url) {
     if (!pl) return sendJson(res, 401, { error: 'Sessione non valida' });
     if (state.phase !== 'setup') return sendJson(res, 403, { error: 'La partita è in corso, aspetta la prossima.' });
     if (pl.confirmed) return sendJson(res, 403, { error: 'Hai già confermato le schede.' });
-    if (pl.cards.length >= MAX_CARDS) return sendJson(res, 403, { error: 'Massimo ' + MAX_CARDS + ' cartelle.' });
+    const lim = state.cardLimit.max;
+    if (pl.cards.length >= lim) return sendJson(res, 403, { error: lim === 1 ? 'Puoi avere 1 sola cartella.' : 'Massimo ' + lim + ' cartelle.' });
     if (tooFast('take|' + pl.id, THROTTLE)) return sendJson(res, 429, { error: 'Aspetta un attimo.' });
     const c = freshCard(); const cardId = newId();
     pl.cards.push({ cardId, grid: c.grid, sig: c.sig, won: [] });
@@ -222,6 +227,9 @@ async function handleApi(req, res, url) {
     if (!pl) return sendJson(res, 401, { error: 'Sessione non valida' });
     if (state.phase !== 'setup') return sendJson(res, 403, { error: 'La partita è in corso.' });
     if (!pl.cards.length) return sendJson(res, 400, { error: 'Prendi almeno una cartella.' });
+    const { max, exact } = state.cardLimit;
+    if (pl.cards.length > max) return sendJson(res, 400, { error: 'Puoi avere al massimo ' + max + (max === 1 ? ' cartella.' : ' cartelle.') });
+    if (exact && pl.cards.length !== max) return sendJson(res, 400, { error: 'Devi avere esattamente ' + max + (max === 1 ? ' cartella.' : ' cartelle.') });
     pl.confirmed = true; broadcast();
     return sendJson(res, 200, { ok: true });
   }
@@ -270,6 +278,23 @@ async function handleApi(req, res, url) {
     case '/api/admin/start':
       if (state.phase === 'setup') { state.phase = 'running'; state.showQR = false; }
       break;
+    case '/api/admin/cards': { // il gestore fissa quante cartelle può avere ogni giocatore (1-4)
+      if (state.phase !== 'setup') return sendJson(res, 403, { error: 'Puoi cambiarlo solo prima di avviare la partita.' });
+      const max = parseInt(b.max, 10);
+      if (!(max >= 1 && max <= MAX_CARDS)) return sendJson(res, 400, { error: 'Valore non valido (1-' + MAX_CARDS + ').' });
+      const exact = !!b.exact;
+      state.cardLimit = { max, exact };
+      for (const pl of state.players.values()) {
+        // chi ha troppe cartelle perde le ultime e deve riconfermare
+        if (pl.cards.length > max) {
+          for (const c of pl.cards.splice(max)) state.usedSigs.delete(c.sig);
+          pl.confirmed = false;
+        }
+        // con numero obbligatorio, chi non ne ha esattamente max deve completare e riconfermare
+        if (exact && pl.cards.length !== max) pl.confirmed = false;
+      }
+      break;
+    }
     case '/api/admin/qr':
       state.showQR = !!b.on;
       break;

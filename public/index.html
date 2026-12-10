@@ -37,7 +37,7 @@
   <!-- gestione schede (setup) -->
   <div class="card" id="setup" style="display:none">
     <h2>Le tue cartelle <span class="muted" id="setupCount"></span></h2>
-    <div class="muted" style="margin-bottom:8px">Prendi fino a <b id="maxc">4</b> cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.</div>
+    <div class="muted" style="margin-bottom:8px" id="setupHint">Prendi fino a 4 cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.</div>
     <div id="myCards"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn ghost" id="takeBtn">➕ Prendi cartella</button>
@@ -82,7 +82,7 @@ var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 
 var pid=localStorage.getItem('tb_pid')||'', tok=localStorage.getItem('tb_tok')||'';
-var myCards=[], confirmed=false, pub=null, maxCards=4;
+var myCards=[], confirmed=false, pub=null, maxCards=4, exactCards=false;
 var extractedSet=new Set();
 var claimed=new Set(JSON.parse(localStorage.getItem('tb_claimed')||'[]'));
 function saveClaimed(){localStorage.setItem('tb_claimed',JSON.stringify([...claimed]));}
@@ -137,7 +137,13 @@ function render(){
     else{
       $('setup').style.display='block';
       $('setupCount').textContent='('+myCards.length+'/'+maxCards+')';
-      $('maxc').textContent=maxCards;
+      var word=function(n){return n===1?'cartella':'cartelle';};
+      $('setupHint').innerHTML = exactCards
+        ? 'Il gestore ha fissato <b>'+maxCards+' '+word(maxCards)+'</b> a testa: prendine esattamente '+maxCards+'. Puoi eliminarle e prenderne altre. Quando sei pronto, conferma.'
+        : (maxCards===1 ? 'Puoi prendere <b>1 cartella</b>. Puoi eliminarla e prenderne un\'altra. Quando sei pronto, conferma.'
+                        : 'Prendi fino a <b>'+maxCards+'</b> cartelle. Puoi eliminarne e prenderne altre. Quando sei pronto, conferma.');
+      var missing=maxCards-myCards.length;
+      $('takeBtn').textContent = (exactCards&&missing>0&&myCards.length>0) ? '➕ Prendi cartella (mancano '+missing+')' : '➕ Prendi cartella';
       var h='';
       myCards.forEach(function(card,i){
         h+='<div class="cardhead"><span class="lbl">Cartella '+(i+1)+'</span><span class="sp"></span><button class="btn red sm" data-del="'+card.cardId+'">🗑 Elimina</button></div>';
@@ -146,7 +152,7 @@ function render(){
       if(!myCards.length) h='<div class="muted">Non hai ancora cartelle: premi "Prendi cartella".</div>';
       $('myCards').innerHTML=h;
       $('takeBtn').disabled = myCards.length>=maxCards;
-      $('confirmBtn').disabled = myCards.length===0;
+      $('confirmBtn').disabled = myCards.length===0 || myCards.length>maxCards || (exactCards && myCards.length!==maxCards);
       document.querySelectorAll('[data-del]').forEach(function(btn){btn.addEventListener('click',function(){removeCard(this.getAttribute('data-del'));});});
     }
   } else {
@@ -203,7 +209,7 @@ $('joinBtn').addEventListener('click',async function(){
   this.disabled=true;
   var x=await api('/api/join',{name:name});
   this.disabled=false;
-  if(x.j&&x.j.ok){ pid=x.j.playerId;tok=x.j.token;maxCards=x.j.maxCards||4;
+  if(x.j&&x.j.ok){ pid=x.j.playerId;tok=x.j.token;maxCards=x.j.maxCards||4;exactCards=!!x.j.exactCards;
     localStorage.setItem('tb_pid',pid);localStorage.setItem('tb_tok',tok);localStorage.setItem('tb_name',name);
     await refreshCards();
   } else { msg($('joinMsg'),'err',(x.j&&x.j.error)||'Errore'); }
@@ -251,20 +257,22 @@ function celebrate(prize){
 $('ovClose').addEventListener('click',function(){$('ov').classList.remove('show');});
 
 // ---- tempo reale
-var lastRound=parseInt(localStorage.getItem('tb_round')||'0',10),lastPhase='';
+var lastRound=parseInt(localStorage.getItem('tb_round')||'0',10),lastPhase='',lastLimit='';
 function applyPub(s){
   pub=s; extractedSet=new Set(s.extracted||[]);
+  if(s.maxCards){ maxCards=s.maxCards; exactCards=!!s.exactCards; }
+  var limKey=maxCards+'|'+exactCards, limChanged=(lastLimit!==''&&limKey!==lastLimit); lastLimit=limKey;
   var roundChanged=(s.round!==lastRound);
   if(roundChanged){
     if(lastRound>0){ claimed.clear(); saveClaimed(); } // nuova partita: azzero le rivendicazioni locali
     lastRound=s.round; localStorage.setItem('tb_round',String(s.round));
   }
-  if(roundChanged||s.phase!==lastPhase){ lastPhase=s.phase; refreshCards(); }
+  if(roundChanged||s.phase!==lastPhase||limChanged){ lastPhase=s.phase; refreshCards(); } // se il gestore cambia il limite ricarico le cartelle (il server può averne tolte)
   else render();
 }
 function connect(){try{var es=new EventSource('/api/stream');es.onmessage=function(e){try{applyPub(JSON.parse(e.data));}catch(x){}};es.onerror=function(){es.close();setTimeout(connect,3000);};}catch(e){setTimeout(connect,3000);}}
 setInterval(function(){fetch('/api/state',{cache:'no-store'}).then(function(r){return r.json();}).then(applyPub).catch(function(){});},4000);
-fetch('/api/info').then(function(r){return r.json();}).then(function(j){maxCards=j.maxCards||4;if(j.donateUrl){$('donate').href=j.donateUrl;$('donate').style.display='inline';}}).catch(function(){});
+fetch('/api/info').then(function(r){return r.json();}).then(function(j){maxCards=j.maxCards||4;exactCards=!!j.exactCards;if(j.donateUrl){$('donate').href=j.donateUrl;$('donate').style.display='inline';}}).catch(function(){});
 
 render();
 if(pid) refreshCards();
