@@ -62,6 +62,6 @@ I dati stanno **solo in memoria**: pensata per la singola serata, alla chiusura 
 
 ## ❤️ Sostieni il progetto
 
-Gratis e open source (MIT). Se ti è utile, offri un caffè: [paypal.me/RenatoSynergyTool](https://paypal.me/RenatoSynergyTool)
+Gratis e open source (MIT). Se ti è utile sono contento e se mi offri un caffè ancor di più: [paypal.me/RenatoSynergyTool](https://paypal.me/RenatoSynergyTool)
 
 Creato da **Renato** · Synergy Tool
